@@ -1,0 +1,23 @@
+name: 48-hour preview
+on:
+  push: {branches: [main]}
+  schedule: [{cron: '17 * * * *'}]
+  workflow_dispatch:
+permissions: {contents: read, pages: write, id-token: write, actions: write}
+concurrency: {group: pages}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - id: b
+        run: bash build.sh | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: _site}
+      - uses: actions/deploy-pages@v4
+      - if: steps.b.outputs.expired == 'true'
+        run: gh workflow disable preview.yml -R "$GITHUB_REPOSITORY"
+        env: {GH_TOKEN: '${{ github.token }}'}
